@@ -46,6 +46,8 @@ def ingest_doc( content ) :
 # 제미나이 모델 API 설치 -> py -3.12 -m pip install langchain-google-genai
 from langchain_google_genai import ChatGoogleGenerativeAI
 # 3-1) 키 발급( 강의자료 참고 )
+# 환경 변수로 설정하여 git에 올라가지 않도록 해야 하지만, 실습용이므로 하드코딩함
+# 현재 이 키는 폐기된 상태
 GEMINI_API_KEY = 'AQ.Ab8RN6Kuie6Igmnucv-JPTt4Mpn5e8gUgbPLIHoMoDieDHMShw'
 # 3-2) 모델 설정
 LLM = ChatGoogleGenerativeAI(
