@@ -42,6 +42,38 @@ def ingest_doc( content ) :
     conn.close()
     return { "저장건수" : len(chunks) }
 
+# 3) LLM API에 호출하여 RAG 구현
+# 제미나이 모델 API 설치 -> py -3.12 -m pip install langchain-google-genai
+from langchain_google_genai import ChatGoogleGenerativeAI
+# 3-1) 키 발급( 강의자료 참고 )
+GEMINI_API_KEY = 'AQ.Ab8RN6Kuie6Igmnucv-JPTt4Mpn5e8gUgbPLIHoMoDieDHMShw'
+# 3-2) 모델 설정
+LLM = ChatGoogleGenerativeAI(
+    model = "gemini-3.5-flash-lite",
+    google_api_key = GEMINI_API_KEY,
+    temperature=0.0, # 창의성 억제 -> 0으로 하여금 내부 자료만 참고
+)
+# 3-3) RAG 서비스
+def rag_gemini( contents ) :
+    results = search_chunks( contents ) # 1. LLM 참고할 유사한 청크 찾기
+    # 2. 청크 자료 정리 - 유사도, 원문, 출처 포함하면 좋음
+    content_text = ""
+    for r in results :
+        content_text += f"-[청크 {r['청크번호']} 유사도:{r['유사도']} 원문:{r['원문']}]\n"
+    # 3. 프롬프트 작성
+    prompt_text = f""" 아래 참고 문서 만을 근거로 사용자의 질문에 정확하게 답변한다. 
+    참고 문서에 없는 내용은 추측하지 말고 '제공된 문서에서 관련 정보를 찾을 수 없습니다'라고 답변한다.
+    [참고 문서]
+    {content_text}
+    [질문]
+    {contents}
+    """
+    
+    # 4. LLM 실행, LLM.invoke( 프롬프트 ) 
+    response = LLM.invoke( prompt_text ) # LLM 실행(질문), response = LLM.invoke( 프롬프트 ) 
+    answer = response.content            # LLM 결과(답변), response.content
+    return { '질문': contents, '답변': answer, '참고문서': results }
+
 # 2) 유사도 조회
 def search_chunks( contents ) :
     # 0) 질문은 하나라서 2차원 리스트로 전달 후 1차원으로 받는다
