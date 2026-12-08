@@ -71,7 +71,7 @@ def rag_gemini( contents ) :
     
     # 4. LLM 실행, LLM.invoke( 프롬프트 ) 
     response = LLM.invoke( prompt_text ) # LLM 실행(질문), response = LLM.invoke( 프롬프트 ) 
-    answer = response.content            # LLM 결과(답변), response.content
+    answer = response.content[0]['text'] # LLM 결과(답변), response.content[0]['text']
     return { '질문': contents, '답변': answer, '참고문서': results }
 
 # 2) 유사도 조회
