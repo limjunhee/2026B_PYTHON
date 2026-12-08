@@ -41,3 +41,35 @@ def ingest_doc( content ) :
     # 5. 벡터 DB 연결 종료 
     conn.close()
     return { "저장건수" : len(chunks) }
+
+# 2) 유사도 조회
+def search_chunks( contents ) :
+    # 0) 질문은 하나라서 2차원 리스트로 전달 후 1차원으로 받는다
+    vector = get_embedding( [contents] )[0] # 1. 임베딩
+    
+    # 1. DB 연동 <---> conn
+    conn = psycopg2.connect( **DB_CONFIG )
+    register_vector(conn)
+
+    # 2. SQL 조작 <----> Prepared
+    with conn.cursor() as cur :
+        # cur.execute( SQL, (값))
+        # <=> 유사도 기호, 1:가깝다 / 0:멀다
+        # 기존임베딩 <=> 비교임베딩
+        cur.execute(
+            """
+            select chunk_no, content, 1-( embedding <=> %s)
+            from rag_chunks order by embedding <=> %s limit 3
+            """, (vector, vector)
+        )
+        
+
+    # 3. SQL 결과 <----> ResultSet
+        rows = cur.fetchall()
+    conn.close()
+
+    # 4. 반환
+    # row[0] : 현재 반복중인 레코드들의 첫번째 열
+    # row[1] : 현재 반복중인 레코드들의 두번째 열
+    # row[2] : 현재 반복중인 레코드들의 세번째 열
+    return[ {'청크번호':row[0], '원문':row[1], "유사도":rows[2]} for row in rows ]
