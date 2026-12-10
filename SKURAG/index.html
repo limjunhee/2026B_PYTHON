@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>성결대학교 학사 안내 챗봇</title>
+<style>
+    /* ===== 1) 공통 색상 / 기본 스타일 ===== */
+    :root {
+        --navy: #1f3a68;
+        --navy-dark: #152a4d;
+        --bg: #f3f5f9;
+        --card: #ffffff;
+        --text: #1d2433;
+        --muted: #6b7486;
+        --line: #e1e5ee;
+        --user: #1f3a68;
+        --bot: #ffffff;
+        --tool1: #e6effc;   /* search_sku 배지 */
+        --tool2: #e8f6ec;   /* check_credit_limit 배지 */
+        --error: #c0392b;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* ===== 2) 상단 헤더 ===== */
+    header {
+        background: var(--navy);
+        color: #fff;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 19px; }
+    header p  { margin: 2px 0 0; font-size: 13px; opacity: .8; }
+    .ingest-box { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .btn-ingest {
+        background: #fff; color: var(--navy);
+        border: 0; border-radius: 6px;
+        padding: 8px 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-ingest:disabled { opacity: .6; cursor: wait; }
+
+    /* ===== 3) 본문 : 왼쪽 예시 질문 + 오른쪽 채팅 ===== */
+    main {
+        flex: 1;
+        display: flex;
+        gap: 16px;
+        padding: 16px;
+        max-width: 1100px;
+        width: 100%;
+        margin: 0 auto;
+        min-height: 0;
+    }
+    aside {
+        width: 260px;
+        flex-shrink: 0;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        overflow-y: auto;
+    }
+    aside h2 { font-size: 14px; margin: 0 0 4px; }
+    aside .desc { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+    .example {
+        display: block; width: 100%;
+        text-align: left;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 9px 10px;
+        margin-bottom: 8px;
+        font-size: 13px; line-height: 1.45;
+        color: var(--text);
+        cursor: pointer;
+    }
+    .example:hover { border-color: var(--navy); }
+    .example small { display: block; color: var(--muted); margin-bottom: 3px; }
+
+    .chat {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        min-width: 0;
+    }
+    #messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    /* ===== 4) 말풍선 ===== */
+    .msg { max-width: 78%; display: flex; flex-direction: column; gap: 6px; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.bot  { align-self: flex-start; }
+    .bubble {
+        padding: 11px 14px;
+        border-radius: 12px;
+        font-size: 14px;
+        line-height: 1.6;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+    }
+    .user .bubble { background: var(--user); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+    .bot  .bubble { background: var(--bot); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+    .bot.error .bubble { border-color: var(--error); color: var(--error); }
+
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); align-items: center; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-weight: 600; color: var(--text); }
+    .badge.search_sku { background: var(--tool1); }
+    .badge.check_credit_limit { background: var(--tool2); }
+    .badge.none { background: var(--bg); color: var(--muted); font-weight: 400; }
+
+    .loading .bubble { color: var(--muted); }
+    .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+    @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+    /* ===== 5) 입력창 ===== */
+    form {
+        display: flex;
+        gap: 8px;
+        padding: 12px;
+        border-top: 1px solid var(--line);
+    }
+    textarea {
+        flex: 1;
+        resize: none;
+        height: 46px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: inherit; font-size: 14px;
+    }
+    textarea:focus { outline: 2px solid var(--navy); border-color: transparent; }
+    .btn-send {
+        background: var(--navy); color: #fff;
+        border: 0; border-radius: 8px;
+        padding: 0 20px; font-size: 14px; font-weight: 600;
+        cursor: pointer;
+    }
+    .btn-send:hover { background: var(--navy-dark); }
+    .btn-send:disabled { opacity: .5; cursor: wait; }
+
+    /* 화면이 좁으면 예시 질문을 위로 */
+    @media (max-width: 760px) {
+        main { flex-direction: column; }
+        aside { width: 100%; max-height: 180px; }
+        .msg { max-width: 92%; }
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>성결대학교 학사 안내 챗봇</h1>
+        <p>사전 자료 임베딩(pgvector) + LangGraph 에이전트 (search_sku · check_credit_limit)</p>
+    </div>
+    <div class="ingest-box">
+        <span id="ingestStatus">자료 임베딩 전이면 먼저 눌러주세요</span>
+        <button class="btn-ingest" id="btnIngest">자료 임베딩</button>
+    </div>
+</header>
+
+<main>
+    <aside>
+        <h2>예시 질문</h2>
+        <p class="desc">누르면 바로 질문합니다.</p>
+        <button class="example" data-q="수강신청은 한 학기에 최대 몇 학점까지 돼? 나 직전 학기 평점 4.2인데 이번에 20학점 들을 수 있어?">
+            <small>툴 2개 · 문서 검색 + 학점 계산</small>평점 4.2인데 20학점 들을 수 있어?
+        </button>
+        <button class="example" data-q="수강신청 규정 알려줘. 평점 3.5인데 20학점 신청 가능해?">
+            <small>툴 2개 · 문서 검색 + 학점 계산</small>평점 3.5인데 20학점 가능해?
+        </button>
+        <button class="example" data-q="성결대 가려면 어느 지하철역에서 내려야 해?">
+            <small>문서 검색</small>학교 가는 지하철역
+        </button>
+        <button class="example" data-q="휴학은 한 번에 얼마나 할 수 있어?">
+            <small>문서 검색</small>휴학 기간
+        </button>
+        <button class="example" data-q="도서관 열람실 몇 시까지 해? 책은 몇 권 빌릴 수 있어?">
+            <small>문서 검색</small>도서관 운영 시간·대출
+        </button>
+        <button class="example" data-q="학생 식당 몇 시에 열어?">
+            <small>자료에 없는 질문</small>학생 식당 운영 시간
+        </button>
+    </aside>
+
+    <section class="chat">
+        <div id="messages">
+            <div class="msg bot">
+                <div class="bubble">안녕하세요! 성결대학교 학사 안내 챗봇입니다.<br>학교 위치·교통, 수강신청, 성적, 휴학/복학, 도서관에 대해 물어보세요.</div>
+            </div>
+        </div>
+        <form id="chatForm">
+            <textarea id="question" placeholder="질문을 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+            <button class="btn-send" id="btnSend" type="submit">전송</button>
+        </form>
+    </section>
+</main>
+
+<script>
+    // ===== 1) 화면 요소 가져오기 =====
+    const messages = document.querySelector("#messages");
+    const form = document.querySelector("#chatForm");
+    const questionInput = document.querySelector("#question");
+    const btnSend = document.querySelector("#btnSend");
+    const btnIngest = document.querySelector("#btnIngest");
+    const ingestStatus = document.querySelector("#ingestStatus");
+
+    // 도구 이름 -> 화면 표시 이름
+    const TOOL_NAMES = {
+        search_sku: "문서 검색 (search_sku)",
+        check_credit_limit: "학점 계산 (check_credit_limit)",
+    };
+
+    // ===== 2) 글자 처리 =====
+    // HTML 태그가 그대로 실행되지 않게 바꿔주기
+    function escapeHtml(text) {
+        return String(text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
+    // LLM 답변의 **굵게**, * 목록, 줄바꿈 정도만 보기 좋게 바꾸기
+    function formatAnswer(text) {
+        return escapeHtml(text)
+            .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+            .replace(/^\s*[*-]\s+/gm, "• ")
+            .replace(/\n/g, "<br>");
+    }
+
+    // ===== 3) 말풍선 추가 =====
+    function addMessage(role, html, extraClass = "") {
+        const div = document.createElement("div");
+        div.className = `msg ${role} ${extraClass}`;
+        div.innerHTML = `<div class="bubble">${html}</div>`;
+        messages.appendChild(div);
+        messages.scrollTop = messages.scrollHeight;
+        return div;
+    }
+    // 답변 아래에 사용한 도구 배지 붙이기
+    function addTools(msgDiv, tools) {
+        const box = document.createElement("div");
+        box.className = "tools";
+        if (!tools || tools.length === 0) {
+            box.innerHTML = `사용한 도구 <span class="badge none">없음</span>`;
+        } else {
+            const unique = [...new Set(tools)]; // 같은 도구 여러 번 호출 시 한 번만 표시
+            box.innerHTML = "사용한 도구 " + unique
+                .map(t => `<span class="badge ${t}">${TOOL_NAMES[t] || escapeHtml(t)}</span>`)
+                .join("");
+        }
+        msgDiv.appendChild(box);
+    }
+
+    // ===== 4) 질문 -> POST /agent =====
+    async function ask(question) {
+        question = question.trim();
+        if (question === "") return;
+
+        addMessage("user", escapeHtml(question));
+        questionInput.value = "";
+        btnSend.disabled = true;
+        const loading = addMessage("bot", `답변 생성 중<span class="dots"></span>`, "loading");
+
+        try {
+            const response = await fetch("/agent", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ contents: question }),
+            });
+            if (!response.ok) {
+                throw new Error(`서버 오류 ${response.status} (서버 터미널의 에러 메시지를 확인하세요)`);
+            }
+            const data = await response.json(); // { 질문, 답변, 사용도구 }
+            loading.remove();
+            const botMsg = addMessage("bot", formatAnswer(data["답변"]));
+            addTools(botMsg, data["사용도구"]);
+        } catch (error) {
+            loading.remove();
+            addMessage("bot", escapeHtml(error.message), "error");
+        } finally {
+            btnSend.disabled = false;
+            questionInput.focus();
+            messages.scrollTop = messages.scrollHeight;
+        }
+    }
+
+    // ===== 5) 사전 자료 임베딩 -> POST /ingest =====
+    async function ingest() {
+        btnIngest.disabled = true;
+        ingestStatus.textContent = "임베딩 저장 중...";
+        try {
+            const response = await fetch("/ingest", { method: "POST" });
+            if (!response.ok) throw new Error(`서버 오류 ${response.status}`);
+            const data = await response.json(); // { 저장건수, 청크 }
+            ingestStatus.textContent = `저장 완료 : ${data["저장건수"]}개 청크`;
+        } catch (error) {
+            ingestStatus.textContent = `임베딩 실패 - ${error.message}`;
+        } finally {
+            btnIngest.disabled = false;
+        }
+    }
+
+    // ===== 6) 이벤트 연결 =====
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!btnSend.disabled) ask(questionInput.value);
+    });
+    // Enter 전송, Shift+Enter 줄바꿈 (한글 입력 조합 중일 때는 전송 안 함)
+    questionInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            form.requestSubmit();
+        }
+    });
+    document.querySelectorAll(".example").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (!btnSend.disabled) ask(btn.dataset.q);
+        });
+    });
+    btnIngest.addEventListener("click", ingest);
+</script>
+</body>
+</html>
