@@ -106,6 +106,7 @@ rag_prompt =ChatPromptTemplate.from_messages([
 # 2) 체인 순서 정하기 , 프롬프트 -> LLM -> 파싱(StrOutputParser)
 from langchain_core.output_parsers import StrOutputParser 
 lang_chain = rag_prompt | LLM | StrOutputParser()
+
 # 4) 
 def rag_chain( contents ):
     results = search_chunks( contents ) # 1. 질문에 따른 유사도한 청크 찾기
@@ -116,3 +117,41 @@ def rag_chain( contents ):
     answer = lang_chain.invoke( { 'content_text' : content_text , 'contents': contents } )
     # 4. 결과
     return {'질문' : contents , '답변':answer , '참고문서' : results }
+
+
+# 5) 랭그래프에서 사용할 도구 만들기
+from langchain_core.tools import tool # 랭그래프(에이전트)에서 제공하는 기능/도구
+# 5-1) 도구1 # LLM이 사용 가능 하도록 다양한
+@tool
+def search_rag(contents) :
+    # """
+    # [중요]
+    # LLM이 해당 도구(tool)를 왜 사용해야 하는지에 대한 이유/근거를 설명
+    # """
+
+    """사내 규정, 사내 보안 수칙, 교환 및 반품 정책, 배송 안내 등 내부 문서를 검색할 때 사용합니다."""
+    
+    results = search_chunks( contents ) # 1. LLM 참고할 유사한 청크 찾기 
+
+    # 2. 청크자료 정리 - 유사도,원문,출처 포함하면 좋다. 
+    content_text = ""
+    for r in results :
+        if r['유사도'] >= 0.35 :# 유사도가 35% 이상이면 사용한다
+            content_text += f'-[청크 {r['청크번호']} 유사도:{r['유사도']} 원문:{r['원문']} ] \n'
+
+    if content_text == "" :
+        return "제공된 문서에서 관련 정보를 찾을 수 없습니다."
+
+    return content_text
+
+@tool # LLM이 비즈니스적 계산식 수행
+def shopping_fee( order_amount, island ) :
+    """ 주문 금액(order_amount)과 제주/도서산간 여부(island)를 받아 최종 배송비 계산할 때 사용합니다."""
+    base_fee = 0 if order_amount >= 50000 else 3000
+    extra_fee = 3000 if island else 0
+
+    return f"chd qothdql {base_fee + extra_fee}원 (추가비용:{extra_fee}원)"
+
+###### 여러가지 #tool(함수 만들어서 LLM 해당 tool 사용해야 할 이유/근거 명시)
+tools = [search_rag, shopping_fee] # 리스트에 여러 개 tool 함수 담아주기
+LLM_WITH_TOOLS = LLM.bind_tools(tools) # LLM에 사용 가능하도록 tools(리스트) 전달한다.
