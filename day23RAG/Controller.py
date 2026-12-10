@@ -2,7 +2,12 @@ from fastapi import APIRouter
 router = APIRouter() # 라우터 객체
 
 # 서비스 메소드 가져옴
-from Service import ingest_doc, search_chunks, rag_gemini, rag_chain
+from Service import ingest_doc, search_chunks, rag_gemini, rag_chain, rag_agent
+
+# 5) 랭그래프
+@router.post("/agent")
+async def agent(body: dict) :
+    return rag_agent( body['contents'])
 
 # 4) 3) 결과는 같지만 AI파이프라인 만들기
 @router.post("/chain")
